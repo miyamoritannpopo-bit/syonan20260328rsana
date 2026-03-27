@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>教材分析プロ・エディター</title>
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #eceff1; margin: 0; display: flex; flex-direction: column; height: 100vh; }
+        header { background: #2c3e50; color: white; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; }
+        
+        .toolbar { background: #fff; padding: 10px; display: flex; gap: 15px; border-bottom: 1px solid #cfd8dc; align-items: center; flex-wrap: wrap; }
+        .btn { padding: 5px 15px; border-radius: 4px; cursor: pointer; border: 1px solid #ccc; background: #fff; transition: 0.2s; }
+        .btn:hover { background: #f0f0f0; }
+        .btn-save { background: #4caf50; color: white; border: none; }
+        .btn-load { background: #2196f3; color: white; border: none; }
+
+        .color-btn { width: 25px; height: 25px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; box-shadow: 0 0 3px rgba(0,0,0,0.2); }
+        .yellow { background: #ffff00; }
+        .pink { background: #ffc0cb; }
+        .blue { background: #add8e6; }
+        .green { background: #90ee90; }
+
+        .main-container { display: flex; flex: 1; overflow: hidden; }
+        
+        /* 教材エリア */
+        .editor-section { flex: 1.5; padding: 20px; overflow-y: auto; background: white; position: relative; }
+        #display-area { min-height: 80%; border: 1px solid #eee; padding: 20px; line-height: 2.5; font-size: 1.1rem; outline: none; }
+        #display-area img { max-width: 100%; height: auto; margin-top: 10px; }
+
+        /* 分析メモエリア */
+        .memo-section { flex: 1; background: #fff9e6; border-left: 1px solid #d1c4e9; display: flex; flex-direction: column; }
+        .memo-header { padding: 10px; background: #fbc02d; font-weight: bold; }
+        #memo-pad { flex: 1; border: none; padding: 15px; font-size: 1rem; line-height: 1.6; background: transparent; resize: none; outline: none; }
+
+        /* マーカー設定 */
+        .mark-yellow { background-color: #ffff00; }
+        .mark-pink { background-color: #ffc0cb; }
+        .mark-blue { background-color: #add8e6; }
+        .mark-green { background-color: #90ee90; }
+    </style>
+</head>
+<body>
+
+<header>
+    <span>教材研究：リーディング・ラボ</span>
+    <div>
+        <button class="btn btn-save" onclick="saveData()">データを保存</button>
+        <button class="btn btn-load" onclick="loadData()">前回のデータを読込</button>
+    </div>
+</header>
+
+<div class="toolbar">
+    <input type="file" id="file-input" accept="image/*,application/pdf" style="display:none" onchange="handleFile(this.files)">
+    <button class="btn" onclick="document.getElementById('file-input').click()">画像/PDFを選択</button>
+    
+    <div style="border-left: 1px solid #ccc; height: 20px; margin: 0 10px;"></div>
+    
+    <div class="color-btn yellow" onclick="setMarker('mark-yellow')" title="重要句"></div>
+    <div class="color-btn pink" onclick="setMarker('mark-pink')" title="具体例"></div>
+    <div class="color-btn blue" onclick="setMarker('mark-blue')" title="構造"></div>
+    <div class="color-btn green" onclick="setMarker('mark-green')" title="主張"></div>
+    <button onclick="removeMarker()" class="btn" style="font-size: 12px;">消しゴム</button>
+</div>
+
+<div class="main-container">
+    <div class="editor-section">
+        <div id="display-area" contenteditable="true" placeholder="ここにテキストを貼り付けるか、ファイルを読み込んでください..."></div>
+    </div>
+    
+    <div class="memo-section">
+        <div class="memo-header">分析ノート</div>
+        <textarea id="memo-pad" placeholder="ここに分析結果や授業のポイントをメモ..."></textarea>
+    </div>
+</div>
+
+<script>
+    let selectedRange = null;
+
+    // ファイル読み込み処理
+    function handleFile(files) {
+        const file = files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        const displayArea = document.getElementById('display-area');
+
+        if (file.type.startsWith('image/')) {
+            reader.onload = (e) => {
+                const img = document.createElement('img');
+                img.src = e.target.result;
+                displayArea.appendChild(img);
+            };
+            reader.readAsDataURL(file);
+        } else if (file.type === 'application/pdf') {
+            const url = URL.createObjectURL(file);
+            displayArea.innerHTML = `<embed src="${url}" type="application/pdf" width="100%" height="800px">`;
+        }
+    }
+
+    // マーカー機能
+    function setMarker(className) {
+        const selection = window.getSelection();
+        if (selection.rangeCount > 0) {
+            const range = selection.getRangeAt(0);
+            if (range.collapsed) return;
+            
+            const span = document.createElement('span');
+            span.className = className;
+            range.surroundContents(span);
+            selection.removeAllRanges();
+        }
+    }
+
+    function removeMarker() {
+        const selection = window.getSelection();
+        if (!selection.rangeCount) return;
+        const container = selection.anchorNode.parentElement;
+        if (container.tagName === 'SPAN') {
+            const text = document.createTextNode(container.textContent);
+            container.parentNode.replaceChild(text, container);
+        }
+    }
+
+    // 保存・読込機能 (LocalStorage)
+    function saveData() {
+        const content = document.getElementById('display-area').innerHTML;
+        const memo = document.getElementById('memo-pad').value;
+        localStorage.setItem('kyozai_content', content);
+        localStorage.setItem('kyozai_memo', memo);
+        alert('ブラウザに保存しました。');
+    }
+
+    function loadData() {
+        const content = localStorage.getItem('kyozai_content');
+        const memo = localStorage.getItem('kyozai_memo');
+        if (content || memo) {
+            document.getElementById('display-area').innerHTML = content;
+            document.getElementById('memo-pad').value = memo;
+        } else {
+            alert('保存されたデータが見つかりません。');
+        }
+    }
+</script>
+
+</body>
+</html>
